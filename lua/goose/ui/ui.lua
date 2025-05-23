@@ -29,22 +29,37 @@ function M.close_windows(windows)
 	-- Close windows and delete buffers
 	if window_type == "split" then
 		-- For split windows, we need to be more careful when closing
-		-- First store all buffers in the windows
-		local all_windows = vim.api.nvim_list_wins()
-		local buffer_map = {}
+		local layout = config.ui.layout or "right"
 
-		for _, win in ipairs(all_windows) do
-			local buf = vim.api.nvim_win_get_buf(win)
-			buffer_map[buf] = win
+		-- Identify and store all windows related to goose
+		local goose_windows = { windows.input_win, windows.output_win }
+
+		-- If we're using center layout, we may have padding windows to close
+		if layout == "center" then
+			-- Find and close padding windows (empty buffers to the sides of goose windows)
+			local all_windows = vim.api.nvim_list_wins()
+
+			for _, win in ipairs(all_windows) do
+				local buf = vim.api.nvim_win_get_buf(win)
+				local buf_name = vim.api.nvim_buf_get_name(buf)
+
+				-- Check if this is a padding window (empty buffer)
+				local line_count = vim.api.nvim_buf_line_count(buf)
+				if line_count <= 1 and buf_name == "" then
+					-- Check if window is adjacent to one of our windows
+					local win_pos = vim.api.nvim_win_get_position(win)
+					if win ~= windows.input_win and win ~= windows.output_win then
+						table.insert(goose_windows, win)
+					end
+				end
+			end
 		end
 
-		-- Close windows if they exist and are valid
-		if vim.api.nvim_win_is_valid(windows.input_win) then
-			vim.api.nvim_win_close(windows.input_win, true)
-		end
-
-		if vim.api.nvim_win_is_valid(windows.output_win) then
-			vim.api.nvim_win_close(windows.output_win, true)
+		-- Close all goose windows
+		for _, win in ipairs(goose_windows) do
+			if vim.api.nvim_win_is_valid(win) then
+				vim.api.nvim_win_close(win, true)
+			end
 		end
 	else
 		-- For floating windows, use pcall as before
@@ -88,16 +103,62 @@ function M.create_windows()
 	if window_type == "split" then
 		-- Create actual split windows
 		local original_win = vim.api.nvim_get_current_win()
+		local layout = config.ui.layout or "right"
+		local split_cmd_prefix = ""
 
-		-- Create output window
-		vim.cmd("botright split")
-		output_win = vim.api.nvim_get_current_win()
-		vim.api.nvim_win_set_buf(output_win, output_buf)
+		-- Determine split position based on layout
+		if layout == "center" then
+			-- For center layout, we'll create windows in the center of the screen
+			-- First get the total columns
+			local total_width = vim.api.nvim_get_option("columns")
+			local win_width = math.floor(total_width * config.ui.window_width)
 
-		-- Create input window
-		vim.cmd("botright split")
-		input_win = vim.api.nvim_get_current_win()
-		vim.api.nvim_win_set_buf(input_win, input_buf)
+			-- Calculate padding on each side
+			local padding = math.floor((total_width - win_width) / 2)
+			if padding > 0 then
+				-- First create a vertical split to set the width
+				vim.cmd("vnew")
+				vim.cmd("wincmd H") -- Move to the left edge
+				vim.cmd("vertical resize " .. padding)
+
+				-- Now create the output window
+				vim.cmd("vnew")
+				vim.cmd("vertical resize " .. win_width)
+				output_win = vim.api.nvim_get_current_win()
+				vim.api.nvim_win_set_buf(output_win, output_buf)
+
+				-- Create input window
+				vim.cmd("split")
+				input_win = vim.api.nvim_get_current_win()
+				vim.api.nvim_win_set_buf(input_win, input_buf)
+
+				-- Create the right padding window
+				vim.cmd("wincmd l")
+				vim.cmd("vnew")
+				vim.cmd("vertical resize " .. padding)
+			else
+				-- If we can't do padding (screen too small), just do a regular split
+				vim.cmd("botright split")
+				output_win = vim.api.nvim_get_current_win()
+				vim.api.nvim_win_set_buf(output_win, output_buf)
+
+				vim.cmd("botright split")
+				input_win = vim.api.nvim_get_current_win()
+				vim.api.nvim_win_set_buf(input_win, input_buf)
+			end
+		else
+			-- For right layout, put splits on the right side
+			split_cmd_prefix = "botright "
+
+			-- Create windows with botright to put them on the right
+			vim.cmd(split_cmd_prefix .. "vsplit")
+			output_win = vim.api.nvim_get_current_win()
+			vim.api.nvim_win_set_buf(output_win, output_buf)
+
+			vim.cmd("split")
+			input_win = vim.api.nvim_get_current_win()
+			vim.api.nvim_win_set_buf(input_win, input_buf)
+		end
 
 		-- Restore focus to original window
 		vim.api.nvim_set_current_win(original_win)
@@ -221,28 +282,68 @@ function M.toggle_fullscreen()
 
 	local ui_config = require("goose.config").get("ui")
 	ui_config.fullscreen = not ui_config.fullscreen
-
 	-- For split windows, fullscreen means maximizing the window size
 	if ui_config.type == "split" then
 		if ui_config.fullscreen then
 			-- Save original window layout
-			state.original_win_layout = {
-				input_height = vim.api.nvim_win_get_height(windows.input_win),
-				output_height = vim.api.nvim_win_get_height(windows.output_win),
-			}
+			state.original_win_layout = {}
 
-			-- Maximize windows
+			-- Safely store the current dimensions
+			pcall(function()
+				state.original_win_layout.input_height = vim.api.nvim_win_get_height(windows.input_win)
+				state.original_win_layout.output_height = vim.api.nvim_win_get_height(windows.output_win)
+				state.original_win_layout.input_width = vim.api.nvim_win_get_width(windows.input_win)
+				state.original_win_layout.output_width = vim.api.nvim_win_get_width(windows.output_win)
+			end)
+
+			-- Maximize windows safely
 			local total_height = vim.api.nvim_get_option("lines")
+			local total_width = vim.api.nvim_get_option("columns")
 			local input_height = math.floor(total_height * ui_config.input_height)
 			local output_height = total_height - input_height - 1 -- Account for status line
 
-			vim.api.nvim_win_set_height(windows.input_win, input_height)
-			vim.api.nvim_win_set_height(windows.output_win, output_height)
+			-- Apply dimensions safely
+			if vim.api.nvim_win_is_valid(windows.input_win) then
+				pcall(function()
+					vim.api.nvim_win_set_height(windows.input_win, input_height)
+				end)
+				pcall(function()
+					vim.api.nvim_win_set_width(windows.input_win, total_width)
+				end)
+			end
+
+			if vim.api.nvim_win_is_valid(windows.output_win) then
+				pcall(function()
+					vim.api.nvim_win_set_height(windows.output_win, output_height)
+				end)
+				pcall(function()
+					vim.api.nvim_win_set_width(windows.output_win, total_width)
+				end)
+			end
 		else
 			-- Restore original window layout if it exists
 			if state.original_win_layout then
-				vim.api.nvim_win_set_height(windows.input_win, state.original_win_layout.input_height)
-				vim.api.nvim_win_set_height(windows.output_win, state.original_win_layout.output_height)
+				if vim.api.nvim_win_is_valid(windows.input_win) and state.original_win_layout.input_height then
+					pcall(function()
+						vim.api.nvim_win_set_height(windows.input_win, state.original_win_layout.input_height)
+					end)
+					if state.original_win_layout.input_width then
+						pcall(function()
+							vim.api.nvim_win_set_width(windows.input_win, state.original_win_layout.input_width)
+						end)
+					end
+				end
+
+				if vim.api.nvim_win_is_valid(windows.output_win) and state.original_win_layout.output_height then
+					pcall(function()
+						vim.api.nvim_win_set_height(windows.output_win, state.original_win_layout.output_height)
+					end)
+					if state.original_win_layout.output_width then
+						pcall(function()
+							vim.api.nvim_win_set_width(windows.output_win, state.original_win_layout.output_width)
+						end)
+					end
+				end
 			end
 		end
 	else

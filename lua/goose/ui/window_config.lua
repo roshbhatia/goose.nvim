@@ -20,12 +20,16 @@ M.base_window_opts = {
 if config.ui.title then
 	M.base_window_opts.title = "Goose"
 	M.base_window_opts.title_pos = config.ui.title_position or "center"
+	-- Set a minimum width for the title to prevent resizing jumps
+	M.base_window_opts.title_width = 10
 end
 
 function M.setup_options(windows)
 	-- Input window/buffer options
 	vim.api.nvim_win_set_option(windows.input_win, "winhighlight", "Normal:GooseBackground,FloatBorder:GooseBorder")
-	vim.api.nvim_win_set_option(windows.input_win, "signcolumn", "yes")
+	vim.api.nvim_win_set_option(windows.input_win, "signcolumn", "no")
+	vim.api.nvim_win_set_option(windows.input_win, "number", false)
+	vim.api.nvim_win_set_option(windows.input_win, "relativenumber", false)
 	vim.api.nvim_win_set_option(windows.input_win, "cursorline", false)
 	vim.api.nvim_buf_set_option(windows.input_buf, "buftype", "nofile")
 	vim.api.nvim_buf_set_option(windows.input_buf, "swapfile", false)
@@ -33,6 +37,9 @@ function M.setup_options(windows)
 
 	-- Output window/buffer options
 	vim.api.nvim_win_set_option(windows.output_win, "winhighlight", "Normal:GooseBackground,FloatBorder:GooseBorder")
+	vim.api.nvim_win_set_option(windows.output_win, "signcolumn", "no")
+	vim.api.nvim_win_set_option(windows.output_win, "number", false)
+	vim.api.nvim_win_set_option(windows.output_win, "relativenumber", false)
 	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
 	vim.api.nvim_buf_set_option(windows.output_buf, "modifiable", false)
 	vim.api.nvim_buf_set_option(windows.output_buf, "buftype", "nofile")
@@ -159,20 +166,46 @@ function M.configure_window_dimensions(windows)
 		-- For actual split windows, adjust their height using resize commands
 		local total_window_height = total_height - 1 -- Account for status line
 		local split_height_ratio = config.ui.split_height_ratio or 0.7
+		local layout = config.ui.layout or "right"
 
 		-- Calculate heights based on the split ratio
 		local output_height_lines = math.floor(total_window_height * split_height_ratio)
 		local input_height_lines = total_window_height - output_height_lines
 
 		-- Set window options to maintain size
-		vim.api.nvim_win_set_option(windows.input_win, "winfixheight", true)
-		vim.api.nvim_win_set_option(windows.output_win, "winfixheight", true)
+		if vim.api.nvim_win_is_valid(windows.input_win) then
+			vim.api.nvim_win_set_option(windows.input_win, "winfixheight", true)
+			vim.api.nvim_win_set_height(windows.input_win, input_height_lines)
+		end
 
-		-- Set output window height (top)
-		vim.api.nvim_win_set_height(windows.output_win, output_height_lines)
+		if vim.api.nvim_win_is_valid(windows.output_win) then
+			vim.api.nvim_win_set_option(windows.output_win, "winfixheight", true)
+			vim.api.nvim_win_set_height(windows.output_win, output_height_lines)
+		end
 
-		-- Set input window height (bottom)
-		vim.api.nvim_win_set_height(windows.input_win, input_height_lines)
+		-- Handle width for center and right layouts
+		if (layout == "center" or layout == "right") and not is_fullscreen then
+			local win_width = math.floor(total_width * config.ui.window_width)
+
+			-- Only apply width if windows are valid
+			if vim.api.nvim_win_is_valid(windows.input_win) then
+				pcall(function()
+					vim.api.nvim_win_set_option(windows.input_win, "winfixwidth", true)
+				end)
+				pcall(function()
+					vim.api.nvim_win_set_width(windows.input_win, win_width)
+				end)
+			end
+
+			if vim.api.nvim_win_is_valid(windows.output_win) then
+				pcall(function()
+					vim.api.nvim_win_set_option(windows.output_win, "winfixwidth", true)
+				end)
+				pcall(function()
+					vim.api.nvim_win_set_width(windows.output_win, win_width)
+				end)
+			end
+		end
 	else
 		-- Float layout - "center" or "right"
 		local total_usable_height
@@ -214,9 +247,15 @@ function M.configure_window_dimensions(windows)
 
 		-- Add titles if enabled
 		if config.ui.title then
-			output_config.title = "Output"
+			-- Create fixed-width titles to prevent jumping during resize
+			local title_width = math.min(20, math.floor(width * 0.4))
+			local output_title = "Output"
+			local input_title = "Input"
+			
+			-- Ensure titles are centered within their allocated space regardless of window size
+			output_config.title = output_title
 			output_config.title_pos = config.ui.title_position or "center"
-			input_config.title = "Input"
+			input_config.title = input_title
 			input_config.title_pos = config.ui.title_position or "center"
 		end
 

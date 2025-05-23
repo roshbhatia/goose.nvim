@@ -31,15 +31,32 @@ end
 
 local function create_winbar_text(description, model_info, win_width)
   local available_width = win_width - 2 -- 2 padding spaces
-
-  -- If total length exceeds available width, truncate description
-  if #description + 1 + #model_info > available_width then
-    local space_for_desc = available_width - #model_info - 4 -- -4 for "... "
-    description = description:sub(1, space_for_desc) .. "... "
+  
+  -- Ensure minimum width for both components to prevent text jumping during resize
+  local min_desc_width = math.min(30, math.floor(available_width * 0.6))
+  local min_model_width = math.min(20, math.floor(available_width * 0.4))
+  
+  -- If we don't have enough space, prioritize the description
+  if available_width < min_desc_width + min_model_width then
+    min_model_width = math.max(10, available_width - min_desc_width)
+  end
+  
+  -- Truncate description if needed
+  local desc_display = description
+  if #description > min_desc_width then
+    desc_display = description:sub(1, min_desc_width - 3) .. "..."
+  end
+  
+  -- Truncate model info if needed
+  local model_display = model_info
+  if #model_info > min_model_width then
+    model_display = "..." .. model_info:sub(-min_model_width + 3)
   end
 
-  local padding = string.rep(" ", available_width - #description - #model_info)
-  return string.format(" %s%s%s ", description, padding, model_info)
+  -- Calculate padding to keep components in stable positions
+  local padding = string.rep(" ", math.max(0, available_width - #desc_display - #model_display))
+  
+  return string.format(" %s%s%s ", desc_display, padding, model_display)
 end
 
 local function update_winbar_highlights(win_id)
