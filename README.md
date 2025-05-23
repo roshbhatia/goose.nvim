@@ -49,6 +49,7 @@ Install the plugin with your favorite package manager. See the [Configuration](#
       "MeanderingProgrammer/render-markdown.nvim",
       opts = {
         anti_conceal = { enabled = false },
+        file_types = { "markdown", "goose-output" }, -- Make sure goose-output is included
       },
     }
   },

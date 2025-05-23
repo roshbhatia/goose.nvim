@@ -28,13 +28,32 @@ function M.render_markdown()
 		local current_ft = vim.api.nvim_buf_get_option(state.windows.output_buf, "filetype")
 		if current_ft ~= "goose-output" then
 			vim.api.nvim_buf_set_option(state.windows.output_buf, "filetype", "goose-output")
+
+			-- Mark this buffer as markdown-like content for render-markdown.nvim
+			vim.api.nvim_buf_set_var(state.windows.output_buf, "is_markdown_content", true)
 		end
 	end
 
-	-- Then render markdown if the command exists
-	if vim.fn.exists(":RenderMarkdown") > 0 then
-		vim.cmd(":RenderMarkdown")
-	end
+	-- Multiple approaches to ensure rendering works
+	vim.defer_fn(function()
+		-- Try using the global function from our after/plugin
+		if _G.goose_render_markdown then
+			_G.goose_render_markdown()
+		end
+
+		-- Also try the command directly
+		if vim.fn.exists(":RenderMarkdown") > 0 then
+			pcall(vim.cmd, "RenderMarkdown")
+		end
+
+		-- Try directly calling the plugin if it exists
+		pcall(function()
+			local render_md = require("render-markdown")
+			if render_md.render_buffer then
+				render_md.render_buffer(state.windows.output_buf)
+			end
+		end)
+	end, 50)
 end
 
 function M._should_refresh_content()

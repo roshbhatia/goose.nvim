@@ -45,4 +45,26 @@ describe("window_config", function()
 		assert.are.same("goose-input", vim.api.nvim_buf_get_option(windows.input_buf, "filetype"))
 		assert.are.same("goose-output", vim.api.nvim_buf_get_option(windows.output_buf, "filetype"))
 	end)
-end)
+	
+	it("disables sign column and line numbers in both windows", function()
+		window_config.setup_options(windows)
+		
+		-- Input window options
+		assert.are.same("no", vim.api.nvim_win_get_option(windows.input_win, "signcolumn"))
+		assert.is_false(vim.api.nvim_win_get_option(windows.input_win, "number"))
+		assert.is_false(vim.api.nvim_win_get_option(windows.input_win, "relativenumber"))
+		
+		-- Output window options  
+		assert.are.same("no", vim.api.nvim_win_get_option(windows.output_win, "signcolumn"))
+		assert.is_false(vim.api.nvim_win_get_option(windows.output_win, "number"))
+		assert.is_false(vim.api.nvim_win_get_option(windows.output_win, "relativenumber"))
+	end)
+	
+	it("marks output buffer as markdown content", function()
+		window_config.setup_options(windows)
+		
+		-- Check for the is_markdown_content variable
+		local success, value = pcall(vim.api.nvim_buf_get_var, windows.output_buf, "is_markdown_content")
+		assert.is_true(success)
+		assert.is_true(value)
+	end)

@@ -40,10 +40,17 @@ function M.setup_options(windows)
 	vim.api.nvim_win_set_option(windows.output_win, "signcolumn", "no")
 	vim.api.nvim_win_set_option(windows.output_win, "number", false)
 	vim.api.nvim_win_set_option(windows.output_win, "relativenumber", false)
-	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
+
+	-- Set buffer options
 	vim.api.nvim_buf_set_option(windows.output_buf, "modifiable", false)
 	vim.api.nvim_buf_set_option(windows.output_buf, "buftype", "nofile")
 	vim.api.nvim_buf_set_option(windows.output_buf, "swapfile", false)
+
+	-- Important: Set filetype last to ensure proper detection
+	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
+
+	-- Mark this buffer as markdown-like for render-markdown.nvim
+	vim.api.nvim_buf_set_var(windows.output_buf, "is_markdown_content", true)
 
 	-- Set buffer names for better UX
 	vim.api.nvim_buf_set_name(windows.input_buf, "goose://input")
@@ -251,7 +258,7 @@ function M.configure_window_dimensions(windows)
 			local title_width = math.min(20, math.floor(width * 0.4))
 			local output_title = "Output"
 			local input_title = "Input"
-			
+
 			-- Ensure titles are centered within their allocated space regardless of window size
 			output_config.title = output_title
 			output_config.title_pos = config.ui.title_position or "center"
@@ -300,6 +307,11 @@ end
 
 function M.setup_after_actions(windows)
 	recover_input(windows)
+
+	-- Ensure proper markdown rendering is applied after window setup
+	vim.defer_fn(function()
+		require("goose.ui.output_renderer").render_markdown()
+	end, 100)
 end
 
 local function handle_submit(windows)
