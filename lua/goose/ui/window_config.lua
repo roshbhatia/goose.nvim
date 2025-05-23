@@ -130,35 +130,37 @@ function M.configure_window_dimensions(windows)
 	local total_width = vim.api.nvim_get_option("columns")
 	local total_height = vim.api.nvim_get_option("lines")
 	local is_fullscreen = config.ui.fullscreen
+	local window_type = config.ui.type or "float"
 
-	local width = math.floor(total_width * config.ui.window_width)
-	local height = math.floor(total_height * config.ui.input_height)
+	local width
+	if is_fullscreen then
+		width = total_width
+	else
+		width = math.floor(total_width * config.ui.window_width)
+	end
 
 	local layout = config.ui.layout
-	local row, col
+	local input_height = math.floor(total_height * config.ui.input_height)
 
-	if layout == "split" then
+	if window_type == "split" then
 		-- Split layout: input at the bottom, output at the top
-		row = total_height - height
-		col = 0
-
 		vim.api.nvim_win_set_config(windows.output_win, {
 			relative = "editor",
 			width = total_width,
-			height = total_height - height,
-			col = col,
+			height = total_height - input_height,
+			col = 0,
 			row = 0,
 		})
 
 		vim.api.nvim_win_set_config(windows.input_win, {
 			relative = "editor",
 			width = total_width,
-			height = height,
-			col = col,
-			row = row,
+			height = input_height,
+			col = 0,
+			row = total_height - input_height,
 		})
 	else
-		-- Existing logic for "center" or "right"
+		-- Float layout - "center" or "right"
 		local total_usable_height
 		local row, col
 
@@ -176,7 +178,6 @@ function M.configure_window_dimensions(windows)
 			col = is_fullscreen and 0 or (total_width - width)
 		end
 
-		local input_height = math.floor(total_usable_height * config.ui.input_height)
 		local output_height = total_usable_height - input_height - 2
 
 		vim.api.nvim_win_set_config(windows.output_win, {
@@ -197,8 +198,8 @@ function M.configure_window_dimensions(windows)
 	end
 
 	-- Set filetypes for each part
-	vim.api.nvim_buf_set_option(windows.input_buf, "filetype", "goose-input")
-	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
+	vim.api.nvim_buf_set_option(windows.input_buf, 'filetype', 'goose-input')
+	vim.api.nvim_buf_set_option(windows.output_buf, 'filetype', 'goose-output')
 end
 
 function M.setup_resize_handler(windows)
