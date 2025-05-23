@@ -46,6 +46,10 @@ M.defaults = {
 		display_model = true,
 		display_goose_mode = true,
 		type = "float", -- Window type: "float" or "split"
+		border = "rounded", -- Border style: "none", "single", "double", "rounded", "solid", "shadow"
+		title = false, -- Show window title: true or false
+		title_position = "center", -- Title position: "left", "center", "right"
+		split_height_ratio = 0.7, -- Height ratio for output window in split mode (0.0-1.0)
 	},
 	providers = {
 		--[[

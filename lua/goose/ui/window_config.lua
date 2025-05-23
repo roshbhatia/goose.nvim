@@ -8,13 +8,19 @@ local ui_util = require("goose.ui.util")
 M.base_window_opts = {
 	relative = "editor",
 	style = "minimal",
-	border = "rounded",
+	border = config.ui.border or "rounded",
 	zindex = 50,
 	width = 1,
 	height = 1,
 	col = 0,
 	row = 0,
 }
+
+-- Add optional title configuration if enabled
+if config.ui.title then
+	M.base_window_opts.title = "Goose"
+	M.base_window_opts.title_pos = config.ui.title_position or "center"
+end
 
 function M.setup_options(windows)
 	-- Input window/buffer options
@@ -27,10 +33,18 @@ function M.setup_options(windows)
 
 	-- Output window/buffer options
 	vim.api.nvim_win_set_option(windows.output_win, "winhighlight", "Normal:GooseBackground,FloatBorder:GooseBorder")
-	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "markdown")
+	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
 	vim.api.nvim_buf_set_option(windows.output_buf, "modifiable", false)
 	vim.api.nvim_buf_set_option(windows.output_buf, "buftype", "nofile")
 	vim.api.nvim_buf_set_option(windows.output_buf, "swapfile", false)
+
+	-- Set buffer names for better UX
+	vim.api.nvim_buf_set_name(windows.input_buf, "goose://input")
+	vim.api.nvim_buf_set_name(windows.output_buf, "goose://output")
+
+	-- Mark buffers with a special variable for easier integration
+	vim.api.nvim_buf_set_var(windows.input_buf, "goose_window_type", "input")
+	vim.api.nvim_buf_set_var(windows.output_buf, "goose_window_type", "output")
 end
 
 function M.refresh_placeholder(windows, input_lines)
@@ -141,24 +155,24 @@ function M.configure_window_dimensions(windows)
 
 	local layout = config.ui.layout
 	local input_height = math.floor(total_height * config.ui.input_height)
-
 	if window_type == "split" then
-		-- Split layout: input at the bottom, output at the top
-		vim.api.nvim_win_set_config(windows.output_win, {
-			relative = "editor",
-			width = total_width,
-			height = total_height - input_height,
-			col = 0,
-			row = 0,
-		})
+		-- For actual split windows, adjust their height using resize commands
+		local total_window_height = total_height - 1 -- Account for status line
+		local split_height_ratio = config.ui.split_height_ratio or 0.7
 
-		vim.api.nvim_win_set_config(windows.input_win, {
-			relative = "editor",
-			width = total_width,
-			height = input_height,
-			col = 0,
-			row = total_height - input_height,
-		})
+		-- Calculate heights based on the split ratio
+		local output_height_lines = math.floor(total_window_height * split_height_ratio)
+		local input_height_lines = total_window_height - output_height_lines
+
+		-- Set window options to maintain size
+		vim.api.nvim_win_set_option(windows.input_win, "winfixheight", true)
+		vim.api.nvim_win_set_option(windows.output_win, "winfixheight", true)
+
+		-- Set output window height (top)
+		vim.api.nvim_win_set_height(windows.output_win, output_height_lines)
+
+		-- Set input window height (bottom)
+		vim.api.nvim_win_set_height(windows.input_win, input_height_lines)
 	else
 		-- Float layout - "center" or "right"
 		local total_usable_height
@@ -180,26 +194,40 @@ function M.configure_window_dimensions(windows)
 
 		local output_height = total_usable_height - input_height - 2
 
-		vim.api.nvim_win_set_config(windows.output_win, {
+		local output_config = {
 			relative = "editor",
 			width = width,
 			height = output_height,
 			col = col,
 			row = row,
-		})
+			border = config.ui.border or "rounded",
+		}
 
-		vim.api.nvim_win_set_config(windows.input_win, {
+		local input_config = {
 			relative = "editor",
 			width = width,
 			height = input_height,
 			col = col,
 			row = row + output_height + 2,
-		})
+			border = config.ui.border or "rounded",
+		}
+
+		-- Add titles if enabled
+		if config.ui.title then
+			output_config.title = "Output"
+			output_config.title_pos = config.ui.title_position or "center"
+			input_config.title = "Input"
+			input_config.title_pos = config.ui.title_position or "center"
+		end
+
+		vim.api.nvim_win_set_config(windows.output_win, output_config)
+		vim.api.nvim_win_set_config(windows.input_win, input_config)
 	end
 
-	-- Set filetypes for each part
-	vim.api.nvim_buf_set_option(windows.input_buf, "filetype", "goose-input")
-	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
+	-- Only set the filetype for the input buffer if it hasn't been set already
+	if vim.api.nvim_buf_get_option(windows.input_buf, "filetype") ~= "goose-input" then
+		vim.api.nvim_buf_set_option(windows.input_buf, "filetype", "goose-input")
+	end
 end
 
 function M.setup_resize_handler(windows)
@@ -212,6 +240,17 @@ function M.setup_resize_handler(windows)
 		group = vim.api.nvim_create_augroup("GooseResize", { clear = true }),
 		callback = cb,
 	})
+end
+
+--- Reload window configuration for existing windows
+-- This is useful when configuration options like border, title, etc. are changed
+function M.reload_window_config(windows)
+	if not windows then
+		return
+	end
+
+	M.configure_window_dimensions(windows)
+	require("goose.ui.topbar").render()
 end
 
 local function recover_input(windows)

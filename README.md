@@ -97,11 +97,15 @@ require('goose').setup({
     window_width = 0.35,                   -- Width as percentage of editor width
     input_height = 0.15,                   -- Input height as percentage of window height
     fullscreen = false,                    -- Start in fullscreen mode (default: false)
-    layout = "right",                      -- Options: "center" or "right"
+    layout = "right",                      -- Options: "center" or "right" (for floating windows)
     floating_height = 0.8,                 -- Height as percentage of editor height for "center" layout
     display_model = true,                  -- Display model name on top winbar
     display_goose_mode = true,             -- Display mode on top winbar: auto|chat
-    type = "float"                         -- Window type: "float" or "split"
+    type = "float",                        -- Window type: "float" (overlay) or "split" (integrated into editor)
+    border = "rounded",                    -- Border style: "none", "single", "double", "rounded", "solid", "shadow"
+    title = false,                         -- Show window titles
+    title_position = "center",             -- Title position: "left", "center", "right"
+    split_height_ratio = 0.7               -- Height ratio for output window in split mode (0.0-1.0)
   },
   providers = {
     --[[
@@ -143,6 +147,7 @@ The plugin provides the following actions that can be triggered via keymaps, com
 | Close diff view tab        | `<leader>gc`        | `:GooseDiffClose`      | `require('goose.api').diff_close()`          |
 | Revert all file changes    | `<leader>gra`       | `:GooseRevertAll`      | `require('goose.api').diff_revert_all()`     |
 | Revert current file changes| `<leader>grt`       | `:GooseRevertThis`     | `require('goose.api').diff_revert_this()`    |
+| Set UI configuration option | -                 | `:GooseSetUIOption <option> <value>` | `require('goose.api').set_ui_option(option, value)` |
 | Run prompt (continue session)| -                 | `:GooseRun <prompt>`   | `require('goose.api').run("prompt")`        |
 | Run prompt (new session)    | -                  | `:GooseRunNewSession <prompt>` | `require('goose.api').run_new_session("prompt")` |
 | Stop goose while it is running | `<C-c>`          | `:GooseStop`           | `require('goose.api').stop()`                |
