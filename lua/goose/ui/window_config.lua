@@ -198,8 +198,8 @@ function M.configure_window_dimensions(windows)
 	end
 
 	-- Set filetypes for each part
-	vim.api.nvim_buf_set_option(windows.input_buf, 'filetype', 'goose-input')
-	vim.api.nvim_buf_set_option(windows.output_buf, 'filetype', 'goose-output')
+	vim.api.nvim_buf_set_option(windows.input_buf, "filetype", "goose-input")
+	vim.api.nvim_buf_set_option(windows.output_buf, "filetype", "goose-output")
 end
 
 function M.setup_resize_handler(windows)

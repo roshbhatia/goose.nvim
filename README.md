@@ -100,7 +100,8 @@ require('goose').setup({
     layout = "right",                      -- Options: "center" or "right"
     floating_height = 0.8,                 -- Height as percentage of editor height for "center" layout
     display_model = true,                  -- Display model name on top winbar
-    display_goose_mode = true              -- Display mode on top winbar: auto|chat
+    display_goose_mode = true,             -- Display mode on top winbar: auto|chat
+    type = "float"                         -- Window type: "float" or "split"
   },
   providers = {
     --[[
@@ -152,7 +153,6 @@ The plugin provides the following actions that can be triggered via keymaps, com
 | Navigate to next prompt in history | `<down>`    | -                      | `require('goose.api').next_history()`        |
 | Toggle input/output panes   | `<tab>`            | -                      | -                                            |
 
-
 ## 📝 Context
 
 The following editor context is automatically captured and included in your conversations.
@@ -165,18 +165,19 @@ The following editor context is automatically captured and included in your conv
 | Diagnostics | Error diagnostics from the current file (if any) |
 
 <a id="file-mentions"></a>
+
 ### Adding more files to context through file mentions
 
-You can reference files in your project directly in your conversations with Goose. This is useful when you want to ask about or provide context about specific files. Type `@` in the input window to trigger the file picker. 
+You can reference files in your project directly in your conversations with Goose. This is useful when you want to ask about or provide context about specific files. Type `@` in the input window to trigger the file picker.
 Supported pickers include [`fzf-lua`](https://github.com/ibhagwan/fzf-lua), [`telescope`](https://github.com/nvim-telescope/telescope.nvim), [`mini.pick`](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-pick.md), [`snacks`](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
 
-## 🔧 Setting up goose 
+## 🔧 Setting up goose
 
 If you're new to goose:
 
-1. **What is Goose?** 
+1. **What is Goose?**
    - Goose is an AI agent developed by Block (the company behind Square, Cash App...)
-   - It offers powerful AI assistance with extensible configurations such as LLMs and MCP servers 
+   - It offers powerful AI assistance with extensible configurations such as LLMs and MCP servers
 
 2. **Installation:**
    - Visit [Install Goose](https://block.github.io/goose/docs/getting-started/installation/) for installation and configuration instructions
@@ -184,4 +185,3 @@ If you're new to goose:
 
 3. **Configuration:**
    - Run `goose configure` to set up your LLM provider (**Claude 3.7 Sonnet is recommended**)
-
